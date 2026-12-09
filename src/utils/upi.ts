@@ -16,19 +16,34 @@ export function parseUpiAmount(raw: string): number | null {
 }
 
 /**
- * Builds a standard NPCI UPI deep-link URI suitable for QR encoding and mobile UPI app intents.
+ * Formats a positive rupee amount strictly to 2 decimal places per NPCI UPI Linking Spec v1.6.
+ */
+export function formatUpiAmount(amount: number): string {
+  const clamped = Math.max(1, Math.min(Math.round(amount), UPI_MAX_AMOUNT));
+  return clamped.toFixed(2);
+}
+
+/**
+ * Builds an NPCI UPI Linking Spec v1.6 compliant URI for both QR codes and BHIM/GPay/PhonePe/Paytm intents.
+ * Critically preserves the literal '@' in `pa` (percent-encoding '@' as '%40' causes BHIM to reject the VPA)
+ * and formats `am` to two decimal places without merchant-only parameters.
  */
 export function buildUpiUri(amount?: number | null, note = 'Support Daily Tasks'): string {
-  const params = new URLSearchParams();
-  params.set('pa', DEVELOPER_UPI_ID);
-  params.set('pn', DEVELOPER_NAME);
+  const parts: string[] = [
+    `pa=${DEVELOPER_UPI_ID}`,
+    `pn=${encodeURIComponent(DEVELOPER_NAME)}`,
+  ];
+
   if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
-    params.set('am', String(Math.round(Math.min(amount, UPI_MAX_AMOUNT))));
+    parts.push(`am=${formatUpiAmount(amount)}`);
   }
-  params.set('cu', 'INR');
-  if (note.trim()) {
-    params.set('tn', note.trim());
+
+  parts.push('cu=INR');
+
+  const cleanNote = note.trim().replace(/[^\w\s-]/g, '').slice(0, 50);
+  if (cleanNote) {
+    parts.push(`tn=${encodeURIComponent(cleanNote)}`);
   }
-  // UPI apps expect %20 for spaces rather than +
-  return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+
+  return `upi://pay?${parts.join('&')}`;
 }

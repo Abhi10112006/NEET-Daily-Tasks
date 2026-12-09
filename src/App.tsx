@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { AppState, CelebrationPayload, TaskCategory, TaskType } from '@/types/task';
 import { formatFullDate, haptic, uid } from '@/utils/config';
 import {
@@ -14,7 +15,7 @@ import {
   undoCompletedTaskWithGamification,
 } from '@/utils/rollover';
 import { triggerConfetti } from '@/utils/confetti';
-import { Header } from '@/components/Header';
+import { Header, type NavSection } from '@/components/Header';
 import { ProgressCard } from '@/components/ProgressCard';
 import { AddTaskCard } from '@/components/AddTaskCard';
 import { TaskList } from '@/components/TaskList';
@@ -54,8 +55,7 @@ export const App: React.FC = () => {
     return rolled.nextState;
   });
 
-  const [journeyOpen, setJourneyOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<NavSection>('today');
   const [donateOpen, setDonateOpen] = useState(false);
   const [celebration, setCelebration] = useState<CelebrationPayload | null>(null);
   const [undoBanner, setUndoBanner] = useState<UndoBannerPayload | null>(null);
@@ -70,7 +70,13 @@ export const App: React.FC = () => {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const anyOverlayOpen = journeyOpen || settingsOpen || donateOpen || confirmDialog.open;
+  const anyOverlayOpen = donateOpen || confirmDialog.open;
+
+  const switchSection = useCallback((next: NavSection) => {
+    setDonateOpen(false);
+    setActiveSection(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const notify = useCallback((message: string, kind: 'info' | 'success' = 'info') => {
     if (kind === 'success') {
@@ -317,7 +323,7 @@ export const App: React.FC = () => {
       file,
       (restored) => {
         setState(restored);
-        setSettingsOpen(false);
+        switchSection('today');
         notify('Backup restored.', 'success');
       },
       () => {
@@ -327,13 +333,13 @@ export const App: React.FC = () => {
   };
 
   const handleRequestReset = () => {
-    setSettingsOpen(false);
     openConfirm(
       'Reset all data?',
       'This will erase your tasks, streak, XP, badges, and sprint history and start fresh.',
       () => {
         setState(createInitialState());
         setCelebration(null);
+        switchSection('today');
         notify('App reset to Day 1.');
       }
     );
@@ -341,16 +347,11 @@ export const App: React.FC = () => {
 
   const handleOpenDonateFromSettings = () => {
     haptic();
-    setSettingsOpen(false);
-    // Let Settings exit cleanly before rising the Liquid Glass Donate dialog
-    window.setTimeout(() => {
-      setDonateOpen(true);
-    }, 180);
+    setDonateOpen(true);
   };
 
   const todoTasks = state.tasks.filter((t) => !t.done);
   const doneTasks = state.tasks.filter((t) => t.done);
-  const activeSection = settingsOpen || donateOpen ? 'settings' : journeyOpen ? 'journey' : 'today';
 
   return (
     <div className="app-canvas min-h-screen flex flex-col">
@@ -367,108 +368,129 @@ export const App: React.FC = () => {
         activeSection={activeSection}
         theme={state.settings.theme}
         onToggleTheme={handleToggleTheme}
-        onSelectToday={() => {
-          setJourneyOpen(false);
-          setSettingsOpen(false);
-          setDonateOpen(false);
-        }}
+        onSelectToday={() => switchSection('today')}
         onOpenJourney={() => {
           haptic();
-          setSettingsOpen(false);
-          setDonateOpen(false);
-          setJourneyOpen(true);
+          switchSection('journey');
         }}
         onOpenSettings={() => {
           haptic();
-          setJourneyOpen(false);
-          setDonateOpen(false);
-          setSettingsOpen(true);
+          switchSection('settings');
         }}
       />
 
       <main
         aria-hidden={anyOverlayOpen || undefined}
-        className={`mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start transition-opacity duration-200 ${
+        className={`mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 py-6 sm:py-8 transition-opacity duration-200 ${
           anyOverlayOpen ? 'pointer-events-none opacity-25' : ''
         }`}
       >
-        <aside className="lg:sticky lg:top-24 min-w-0">
-          <ProgressCard
-            studyDateKey={state.studyDateKey}
-            dayNumber={state.dayNumber}
-            neetDate={state.settings.neetDate}
-            theme={state.settings.theme}
-            streak={state.streak}
-            bestStreak={state.bestStreak}
-            xp={state.xp}
-            unlockedBadgesCount={state.unlockedBadgeIds.length}
-            streakSavers={state.streakSavers}
-            totalTasks={state.tasks.length}
-            doneTasks={doneTasks.length}
-            history={state.history}
-            overlayOpen={anyOverlayOpen}
-            onOpenJourney={() => {
-              haptic();
-              setJourneyOpen(true);
-            }}
-            onOpenSettings={() => {
-              haptic();
-              setSettingsOpen(true);
-            }}
-          />
-        </aside>
+        <AnimatePresence mode="wait" initial={false}>
+          {activeSection === 'today' && (
+            <motion.div
+              key="section-today"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start"
+            >
+              <aside className="lg:sticky lg:top-24 min-w-0">
+                <ProgressCard
+                  studyDateKey={state.studyDateKey}
+                  dayNumber={state.dayNumber}
+                  neetDate={state.settings.neetDate}
+                  theme={state.settings.theme}
+                  streak={state.streak}
+                  bestStreak={state.bestStreak}
+                  xp={state.xp}
+                  unlockedBadgesCount={state.unlockedBadgeIds.length}
+                  streakSavers={state.streakSavers}
+                  totalTasks={state.tasks.length}
+                  doneTasks={doneTasks.length}
+                  history={state.history}
+                  overlayOpen={anyOverlayOpen}
+                  onOpenJourney={() => {
+                    haptic();
+                    switchSection('journey');
+                  }}
+                  onOpenSettings={() => {
+                    haptic();
+                    switchSection('settings');
+                  }}
+                />
+              </aside>
 
-        <div className="space-y-6 min-w-0">
-          <AddTaskCard onAddTask={handleAddTask} />
+              <div className="space-y-6 min-w-0">
+                <AddTaskCard onAddTask={handleAddTask} />
 
-          <TaskList
-            allTasksCount={state.tasks.length}
-            todoTasks={todoTasks}
-            onCompleteTask={handleCompleteTask}
-            onEditTask={handleEditTask}
-            onDeleteTask={handleDeleteTask}
-            onClearAll={handleClearAll}
-          />
+                <TaskList
+                  allTasksCount={state.tasks.length}
+                  todoTasks={todoTasks}
+                  onCompleteTask={handleCompleteTask}
+                  onEditTask={handleEditTask}
+                  onDeleteTask={handleDeleteTask}
+                  onClearAll={handleClearAll}
+                />
 
-          <DoneDrawer
-            doneTasks={doneTasks}
-            streak={state.streak}
-            onUndoTask={handleUndoTask}
-          />
-        </div>
+                <DoneDrawer
+                  doneTasks={doneTasks}
+                  streak={state.streak}
+                  onUndoTask={handleUndoTask}
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {activeSection === 'journey' && (
+            <motion.div
+              key="section-journey"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <JourneyModal
+                studyDateKey={state.studyDateKey}
+                neetDate={state.settings.neetDate}
+                dayNumber={state.dayNumber}
+                streak={state.streak}
+                bestStreak={state.bestStreak}
+                xp={state.xp}
+                fullDaysCount={state.fullDaysCount}
+                tasksCompletedTotal={state.tasksCompletedTotal}
+                studyTasksCompleted={state.studyTasksCompleted}
+                unlockedBadgeIds={state.unlockedBadgeIds}
+                history={state.history}
+              />
+            </motion.div>
+          )}
+
+          {activeSection === 'settings' && (
+            <motion.div
+              key="section-settings"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <SettingsModal
+                studyDateKey={state.studyDateKey}
+                settings={state.settings}
+                onToggleTheme={handleToggleTheme}
+                onOpenDonate={handleOpenDonateFromSettings}
+                onChangeNeetDate={handleChangeNeetDate}
+                onChangeRolloverHour={handleChangeRolloverHour}
+                onExport={handleExport}
+                onImport={handleImport}
+                onRequestReset={handleRequestReset}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
-      {/* Modals & Liquid Glass Toaster */}
-      <JourneyModal
-        open={journeyOpen}
-        studyDateKey={state.studyDateKey}
-        neetDate={state.settings.neetDate}
-        dayNumber={state.dayNumber}
-        streak={state.streak}
-        bestStreak={state.bestStreak}
-        xp={state.xp}
-        fullDaysCount={state.fullDaysCount}
-        tasksCompletedTotal={state.tasksCompletedTotal}
-        studyTasksCompleted={state.studyTasksCompleted}
-        unlockedBadgeIds={state.unlockedBadgeIds}
-        history={state.history}
-        onClose={() => setJourneyOpen(false)}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        studyDateKey={state.studyDateKey}
-        settings={state.settings}
-        onClose={() => setSettingsOpen(false)}
-        onToggleTheme={handleToggleTheme}
-        onOpenDonate={handleOpenDonateFromSettings}
-        onChangeNeetDate={handleChangeNeetDate}
-        onChangeRolloverHour={handleChangeRolloverHour}
-        onExport={handleExport}
-        onImport={handleImport}
-        onRequestReset={handleRequestReset}
-      />
-
+      {/* Focused Utility Modals (Donate QR & Destructive Confirm) */}
       <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
 
       <ConfirmModal

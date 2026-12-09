@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
 import { CheckCircle2, ChevronDown, RotateCcw, Sparkles } from 'lucide-react';
@@ -19,11 +19,33 @@ export const DoneDrawer: React.FC<DoneDrawerProps> = ({
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [restoringIds, setRestoringIds] = useState<Record<string, boolean>>({});
+  const scrollTimerRef = useRef<number | null>(null);
 
   const earnedXp = useMemo(
     () => doneTasks.reduce((sum, t) => sum + getTaskXpValue(t, streak), 0),
     [doneTasks, streak]
   );
+
+  const scrollToPageBottom = useCallback(() => {
+    const targetTop = Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight
+    );
+    window.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }, []);
+
+  // Automatically scroll down smoothly to the very end of the screen when opening Completed tasks
+  useEffect(() => {
+    if (!expanded) return;
+    const t1 = window.setTimeout(scrollToPageBottom, 110);
+    const t2 = window.setTimeout(scrollToPageBottom, 320);
+    scrollTimerRef.current = t2;
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      scrollTimerRef.current = null;
+    };
+  }, [expanded, scrollToPageBottom]);
 
   if (doneTasks.length === 0) return null;
 
@@ -89,7 +111,7 @@ export const DoneDrawer: React.FC<DoneDrawerProps> = ({
         </div>
       </button>
 
-      {/* Smooth Spring Expandable List */}
+      {/* Smooth Expandable List */}
       <AnimatePresence initial={false}>
         {expanded && (
           <motion.div
@@ -98,8 +120,11 @@ export const DoneDrawer: React.FC<DoneDrawerProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{
-              height: { type: 'spring', stiffness: 360, damping: 32 },
+              height: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
               opacity: { duration: 0.2 },
+            }}
+            onAnimationComplete={() => {
+              if (expanded) scrollToPageBottom();
             }}
             className="overflow-hidden border-t border-[var(--border-hairline)]"
           >

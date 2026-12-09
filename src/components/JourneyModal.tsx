@@ -10,7 +10,6 @@ import {
   Shield,
   Sparkles,
   Trophy,
-  X,
 } from 'lucide-react';
 import type { DayHistory } from '@/types/task';
 import {
@@ -22,14 +21,7 @@ import {
 } from '@/utils/config';
 import { computeJourneyStats, getDayInspectorInfo } from '@/utils/journey';
 import { ProgressBar } from '@/components/interior/progress-bar';
-import {
-  GlassDialog,
-  GlassDialogContent,
-  GlassDialogDescription,
-  GlassDialogTitle,
-  GlassTabs,
-  type GlassTabOption,
-} from '@/components/liquid-glass';
+import { GlassTabs, type GlassTabOption } from '@/components/liquid-glass';
 
 type JourneyTab = 'map' | 'levels' | 'badges';
 
@@ -39,8 +31,7 @@ const JOURNEY_TABS: readonly GlassTabOption<JourneyTab>[] = [
   { value: 'badges', label: 'Badges' },
 ];
 
-interface JourneyModalProps {
-  open: boolean;
+interface JourneyViewProps {
   studyDateKey: string;
   neetDate: string;
   dayNumber: number;
@@ -52,11 +43,9 @@ interface JourneyModalProps {
   studyTasksCompleted: number;
   unlockedBadgeIds: string[];
   history: DayHistory[];
-  onClose: () => void;
 }
 
-export const JourneyModal: React.FC<JourneyModalProps> = ({
-  open,
+export const JourneyModal: React.FC<JourneyViewProps> = ({
   studyDateKey,
   neetDate,
   dayNumber,
@@ -68,7 +57,6 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
   studyTasksCompleted,
   unlockedBadgeIds,
   history,
-  onClose,
 }) => {
   const [tab, setTab] = useState<JourneyTab>('map');
 
@@ -126,7 +114,9 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
       case 'halfway_hero':
         return `${Math.min(50, fullDaysCount)}/50 days`;
       case 'final_countdown':
-        return stats.examPacing.daysLeft <= 30 ? 'Active window' : `${stats.examPacing.daysLeft}d away`;
+        return stats.examPacing.daysLeft <= 30
+          ? 'Active window'
+          : `${stats.examPacing.daysLeft}d away`;
       case 'sprint_legend':
         return `${Math.min(100, fullDaysCount)}/100 days`;
       default:
@@ -135,79 +125,75 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
   };
 
   return (
-    <GlassDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <GlassDialogContent
-        dim={0.72}
-        tint={0.88}
-        blur={22}
-        className="!w-[min(38rem,calc(100%-2rem))] !rounded-[30px] !p-6"
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <GlassDialogTitle className="font-display text-lg font-bold tracking-tight">
-              {stats.sprintTotalDays}-Day Exam Sprint
-            </GlassDialogTitle>
-            <GlassDialogDescription className="!mt-0.5 text-xs">
-              {stats.phaseName} · Day {stats.activeDay} of {stats.sprintTotalDays} ·{' '}
-              {stats.examPacing.daysLeft}d to exam
-            </GlassDialogDescription>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-current/10 hover:bg-current/16 active:scale-92 transition-all cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
+    <section aria-label="Exam sprint tracker" className="w-full space-y-6">
+      {/* Full-Screen Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl sm:text-[30px] font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
+            {stats.sprintTotalDays}-Day Exam Sprint
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-[var(--ink-secondary)]">
+            {stats.phaseName} · Day {stats.activeDay} of {stats.sprintTotalDays} ·{' '}
+            <span className="font-mono tabular-nums">{stats.examPacing.daysLeft}</span> days to exam
+          </p>
         </div>
 
-        {/* Scrollable Content */}
-        <div
-          data-overlay-scroll=""
-          className="min-h-0 flex-1 overflow-y-auto pr-1 -mr-1 space-y-4 pt-1"
-        >
-          {/* Adaptive Exam Pacing Banner */}
-          <div className="flex items-start gap-3 rounded-2xl border border-[#0F6FFF]/22 bg-gradient-to-br from-[#0F6FFF]/[0.10] via-current/[0.03] to-transparent px-4 py-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#0F6FFF]/15 text-[#0F6FFF] dark:text-[#6db5ff] mt-0.5">
-              <Compass className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-xs font-bold">
-                  {stats.examPacing.phaseTitle}
-                </span>
-                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#0F6FFF] dark:text-[#6db5ff]">
-                  {stats.examPacing.daysLeft}d left
-                </span>
+        {/* Traveling-Lens 3-Way View Switcher */}
+        <div className="shrink-0">
+          <GlassTabs
+            aria-label="Exam sprint view mode"
+            size="sm"
+            value={tab}
+            onValueChange={(next) => {
+              haptic();
+              setTab(next);
+            }}
+            options={JOURNEY_TABS}
+          />
+        </div>
+      </div>
+
+      {/* Balanced 2-Column Workspace Layout matching Today */}
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start">
+        {/* Left Summary Rail */}
+        <aside className="lg:sticky lg:top-24 space-y-5 min-w-0">
+          {/* Adaptive Exam Pacing Card */}
+          <div className="rounded-[28px] border border-[#0F6FFF]/25 bg-gradient-to-br from-[#0F6FFF]/[0.11] via-[var(--surface-panel)]/90 to-[var(--surface-panel)]/90 backdrop-blur-xl p-5 shadow-[0_8px_28px_rgb(0_0_0/0.04)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.28)]">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-2xl bg-[#0F6FFF]/15 text-[#0F6FFF] dark:text-[#6db5ff]">
+                <Compass className="size-4.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                    {stats.examPacing.phaseTitle}
+                  </span>
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[#0F6FFF] dark:text-[#6db5ff]">
+                    {stats.examPacing.daysLeft}d left
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  {stats.examPacing.phaseAdvice}
+                </p>
               </div>
-              <p className="mt-0.5 text-xs opacity-75 leading-relaxed">
-                {stats.examPacing.phaseAdvice}
-              </p>
             </div>
           </div>
 
-          {/* Hero Metrics Strip + Spring Progress Bar */}
-          <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-4 space-y-4">
+          {/* Hero Metrics + Spring Progress Card */}
+          <div className="rounded-[28px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]/90 backdrop-blur-xl p-5 space-y-5 shadow-[0_8px_28px_rgb(0_0_0/0.04)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.28)]">
             <div className="grid grid-cols-3 gap-3 divide-x divide-current/10">
               <div className="pr-2">
-                <div className="text-[11px] opacity-65">Completed</div>
-                <div className="mt-0.5 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-1">
+                <div className="text-[11px] text-[var(--ink-secondary)]">Completed</div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-0.5 text-[var(--ink-primary)]">
                   <NumberFlow value={stats.completedDays} />
-                  <span className="font-mono text-xs font-normal opacity-55">
+                  <span className="font-mono text-xs font-normal text-[var(--ink-muted)]">
                     /{stats.sprintTotalDays}
                   </span>
                 </div>
               </div>
               <div className="px-3">
-                <div className="text-[11px] opacity-65">Total XP</div>
-                <div className="mt-0.5 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-1">
+                <div className="text-[11px] text-[var(--ink-secondary)]">Total XP</div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-1 text-[var(--ink-primary)]">
                   <NumberFlow value={xp} />
                   <span className="text-[11px] font-semibold text-[#f59e0b]">
                     {multiplier > 1 ? `${multiplier}x` : 'XP'}
@@ -215,10 +201,10 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 </div>
               </div>
               <div className="pl-3">
-                <div className="text-[11px] opacity-65">Consistency</div>
-                <div className="mt-0.5 font-display text-xl font-bold tabular-nums inline-flex items-baseline">
+                <div className="text-[11px] text-[var(--ink-secondary)]">Consistency</div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums inline-flex items-baseline text-[var(--ink-primary)]">
                   <NumberFlow value={stats.consistencyPercent} />
-                  <span className="text-xs font-semibold opacity-65 ml-0.5">%</span>
+                  <span className="text-xs font-semibold text-[var(--ink-muted)] ml-0.5">%</span>
                 </div>
               </div>
             </div>
@@ -229,22 +215,27 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
               label={`${stats.completedDays + stats.savedDays} of ${stats.sprintTotalDays} sprint days logged`}
               completeLabel={`${stats.sprintTotalDays}-Day Exam Sprint Conquered!`}
             />
-          </div>
 
-          {/* Traveling-Lens 3-Way View Switcher */}
-          <div className="flex justify-center">
-            <GlassTabs
-              aria-label="Exam sprint view mode"
-              size="sm"
-              value={tab}
-              onValueChange={(next) => {
-                haptic();
-                setTab(next);
-              }}
-              options={JOURNEY_TABS}
-            />
+            {/* Current Rank + Badges Micro-Summary */}
+            <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
+              <div>
+                <div className="text-[11px] text-[var(--ink-muted)]">Current rank</div>
+                <div className="mt-0.5 font-semibold text-[var(--ink-primary)] truncate">
+                  Lv. {levelProgress.current.level} · {levelProgress.current.name}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-[var(--ink-muted)]">Badges earned</div>
+                <div className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--ink-primary)]">
+                  {unlockedSet.size} / {BADGES.length}
+                </div>
+              </div>
+            </div>
           </div>
+        </aside>
 
+        {/* Right Primary Interactive Stage */}
+        <div className="rounded-[28px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_8px_28px_rgb(0_0_0/0.04)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.28)] min-w-0">
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'map' && (
               <motion.div
@@ -253,11 +244,11 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="space-y-4"
+                className="space-y-5"
               >
                 {/* Interactive Adaptive Day Matrix */}
                 <div
-                  className="grid grid-cols-10 gap-1.5"
+                  className="grid grid-cols-7 sm:grid-cols-10 gap-2"
                   role="grid"
                   aria-label={`${stats.sprintTotalDays}-day progress grid`}
                 >
@@ -295,7 +286,7 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                         }}
                         aria-label={`Day ${d}${status ? `, ${status}` : isToday ? ', today' : ''}`}
                         aria-pressed={isSelected}
-                        className={`relative aspect-square rounded-[10px] font-mono text-[10px] sm:text-[11px] tabular-nums flex items-center justify-center transition-transform duration-150 active:scale-92 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0F6FFF] ${cellClass} ${
+                        className={`relative aspect-square rounded-xl font-mono text-xs tabular-nums flex items-center justify-center transition-transform duration-150 active:scale-92 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0F6FFF] ${cellClass} ${
                           isSelected ? 'scale-[1.06] ring-2 ring-current/60 z-10' : ''
                         }`}
                       >
@@ -303,7 +294,7 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                         {isMilestone && !status && (
                           <span
                             aria-hidden="true"
-                            className="absolute bottom-1 size-1 rounded-full bg-[#f59e0b]"
+                            className="absolute bottom-1.5 size-1 rounded-full bg-[#f59e0b]"
                           />
                         )}
                       </button>
@@ -312,14 +303,16 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 </div>
 
                 {/* Live Selected Day Inspector */}
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/10 bg-current/[0.04] px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-current/10 bg-current/[0.04] px-4 py-3.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-xs font-semibold">
                       <span className="font-mono tabular-nums">Day {selectedInfo.day}</span>
-                      <span aria-hidden="true" className="opacity-35">·</span>
+                      <span aria-hidden="true" className="opacity-35">
+                        ·
+                      </span>
                       <span className={statusTone}>{selectedInfo.badgeLabel}</span>
                     </div>
-                    <p className="mt-0.5 text-xs opacity-70 truncate sm:whitespace-normal">
+                    <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
                       {selectedInfo.summary}
                     </p>
                   </div>
@@ -329,8 +322,8 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 </div>
 
                 {/* Clean Legend */}
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] opacity-70 px-0.5">
-                  <div className="flex flex-wrap items-center gap-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[var(--ink-secondary)] px-0.5">
+                  <div className="flex flex-wrap items-center gap-4">
                     <span className="flex items-center gap-1.5">
                       <span className="size-2.5 rounded-sm bg-[#30d158] inline-block" />
                       Done
@@ -348,7 +341,9 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                       Milestone
                     </span>
                   </div>
-                  <span className="font-mono tabular-nums">{stats.remainingDays}d left in sprint</span>
+                  <span className="font-mono tabular-nums">
+                    {stats.remainingDays}d left in sprint
+                  </span>
                 </div>
               </motion.div>
             )}
@@ -360,90 +355,92 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="space-y-2.5"
+                className="space-y-3"
               >
-                <div className="flex items-center justify-between rounded-2xl border border-current/10 bg-current/[0.04] px-4 py-3 text-xs">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="size-4 text-[#0F6FFF]" />
-                    <span className="font-semibold">
-                      Earn +25 XP per Study task, +20 XP others, +100 XP full day clear
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2.5 rounded-2xl border border-current/10 bg-current/[0.04] px-4 py-3 text-xs text-[var(--ink-secondary)]">
+                  <Sparkles className="size-4 text-[#0F6FFF] shrink-0" />
+                  <span>
+                    Earn <strong className="text-[var(--ink-primary)]">+25 XP</strong> per Study task,{' '}
+                    <strong className="text-[var(--ink-primary)]">+20 XP</strong> others, and{' '}
+                    <strong className="text-[var(--ink-primary)]">+100 XP</strong> for clearing a full day.
+                  </span>
                 </div>
 
-                {LEVELS.map((l, idx) => {
-                  const isCurrent = l.level === levelProgress.current.level;
-                  const unlocked = xp >= l.minXp;
-                  const nextMin = LEVELS[idx + 1]?.minXp ?? l.minXp;
-                  const span = Math.max(1, nextMin - l.minXp);
-                  const pct = isCurrent
-                    ? levelProgress.next
-                      ? Math.max(6, Math.min(100, Math.round(((xp - l.minXp) / span) * 100)))
-                      : 100
-                    : unlocked
-                    ? 100
-                    : 0;
+                <div className="space-y-2.5">
+                  {LEVELS.map((l, idx) => {
+                    const isCurrent = l.level === levelProgress.current.level;
+                    const unlocked = xp >= l.minXp;
+                    const nextMin = LEVELS[idx + 1]?.minXp ?? l.minXp;
+                    const span = Math.max(1, nextMin - l.minXp);
+                    const pct = isCurrent
+                      ? levelProgress.next
+                        ? Math.max(6, Math.min(100, Math.round(((xp - l.minXp) / span) * 100)))
+                        : 100
+                      : unlocked
+                      ? 100
+                      : 0;
 
-                  return (
-                    <div
-                      key={l.level}
-                      className={`rounded-2xl border px-4 py-3 transition-colors ${
-                        isCurrent
-                          ? 'border-[#0F6FFF]/40 bg-[#0F6FFF]/[0.10]'
-                          : 'border-current/10 bg-current/[0.03]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold font-mono tabular-nums ${
-                              unlocked
-                                ? isCurrent
-                                  ? 'bg-[#0F6FFF] text-white'
-                                  : 'bg-[#30d158]/20 text-[#30d158]'
-                                : 'bg-current/8 opacity-55'
-                            }`}
-                          >
-                            {unlocked && !isCurrent ? (
-                              <Check className="size-3.5 stroke-[2.75]" />
-                            ) : isCurrent ? (
-                              <Flame className="size-3.5" />
-                            ) : l.level === LEVELS.length ? (
-                              <Trophy className="size-3.5" />
-                            ) : (
-                              l.level
-                            )}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold truncate">
-                              Level {l.level} · {l.name}
-                            </div>
-                            <div className="text-[11px] opacity-65 truncate">
-                              {isCurrent
-                                ? l.tagline
-                                : unlocked
-                                ? 'Unlocked'
-                                : `${Math.max(0, l.minXp - xp).toLocaleString()} XP needed`}
+                    return (
+                      <div
+                        key={l.level}
+                        className={`rounded-2xl border px-4 py-3.5 transition-colors ${
+                          isCurrent
+                            ? 'border-[#0F6FFF]/40 bg-[#0F6FFF]/[0.10]'
+                            : 'border-current/10 bg-current/[0.03]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold font-mono tabular-nums ${
+                                unlocked
+                                  ? isCurrent
+                                    ? 'bg-[#0F6FFF] text-white'
+                                    : 'bg-[#30d158]/20 text-[#30d158]'
+                                  : 'bg-current/8 opacity-55'
+                              }`}
+                            >
+                              {unlocked && !isCurrent ? (
+                                <Check className="size-4 stroke-[2.75]" />
+                              ) : isCurrent ? (
+                                <Flame className="size-4" />
+                              ) : l.level === LEVELS.length ? (
+                                <Trophy className="size-4" />
+                              ) : (
+                                l.level
+                              )}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold truncate">
+                                Level {l.level} · {l.name}
+                              </div>
+                              <div className="text-xs text-[var(--ink-secondary)] truncate">
+                                {isCurrent
+                                  ? l.tagline
+                                  : unlocked
+                                  ? 'Unlocked'
+                                  : `${Math.max(0, l.minXp - xp).toLocaleString()} XP needed`}
+                              </div>
                             </div>
                           </div>
+
+                          <span className="font-mono text-xs tabular-nums text-[var(--ink-secondary)] shrink-0">
+                            {l.range}
+                          </span>
                         </div>
 
-                        <span className="font-mono text-[11px] tabular-nums opacity-70 shrink-0">
-                          {l.range}
-                        </span>
+                        {isCurrent && (
+                          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-current/10">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#0F6FFF] to-[#30d158] transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
-
-                      {isCurrent && (
-                        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-current/10">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#0F6FFF] to-[#30d158] transition-all duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </motion.div>
             )}
 
@@ -454,10 +451,10 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="space-y-3"
+                className="space-y-4"
               >
                 <div className="flex items-center justify-between px-1 text-xs">
-                  <span className="opacity-70">
+                  <span className="text-[var(--ink-secondary)]">
                     Earned milestones stay permanently in your trophy case
                   </span>
                   <span className="font-mono font-semibold tabular-nums">
@@ -465,7 +462,7 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {BADGES.map((badge) => {
                     const isUnlocked = unlockedSet.has(badge.id);
                     const progressText = getBadgeProgressLabel(badge.id);
@@ -473,21 +470,23 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                     return (
                       <div
                         key={badge.id}
-                        className={`relative flex items-start gap-3 rounded-2xl border p-3.5 transition-all ${
+                        className={`relative flex items-start gap-3 rounded-2xl border p-4 transition-all ${
                           isUnlocked
                             ? 'border-current/15 bg-current/[0.06] shadow-[0_4px_16px_rgb(0_0_0/0.06)]'
-                            : 'border-current/8 bg-current/[0.02] opacity-70'
+                            : 'border-current/8 bg-current/[0.02] opacity-75'
                         }`}
                       >
                         <div
-                          className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+                          className="flex size-10 shrink-0 items-center justify-center rounded-xl"
                           style={{
-                            backgroundColor: isUnlocked ? `${badge.accent}24` : 'rgba(128,128,128,0.12)',
+                            backgroundColor: isUnlocked
+                              ? `${badge.accent}24`
+                              : 'rgba(128,128,128,0.12)',
                             color: isUnlocked ? badge.accent : 'currentColor',
                           }}
                         >
                           {isUnlocked ? (
-                            <Award className="size-4.5" />
+                            <Award className="size-5" />
                           ) : (
                             <Lock className="size-4 opacity-50" />
                           )}
@@ -498,14 +497,14 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                               {badge.name}
                             </span>
                             <span
-                              className={`font-mono text-[10px] font-semibold shrink-0 ${
-                                isUnlocked ? 'text-[#30d158]' : 'opacity-55'
+                              className={`font-mono text-[11px] font-semibold shrink-0 ${
+                                isUnlocked ? 'text-[#30d158]' : 'text-[var(--ink-muted)]'
                               }`}
                             >
                               {isUnlocked ? 'Unlocked' : progressText}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] opacity-70 leading-snug">
+                          <p className="mt-1 text-xs text-[var(--ink-secondary)] leading-snug">
                             {badge.description}
                           </p>
                         </div>
@@ -517,7 +516,7 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
             )}
           </AnimatePresence>
         </div>
-      </GlassDialogContent>
-    </GlassDialog>
+      </div>
+    </section>
   );
 };
