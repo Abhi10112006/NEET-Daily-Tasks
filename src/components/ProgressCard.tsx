@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { ArrowUpRight } from 'lucide-react';
 import type { DayHistory, ThemeMode } from '@/types/task';
 import { LEVELS, formatReadableDate, getCurrentLevel } from '@/utils/config';
-import { GlassCard } from '@/components/liquid-glass';
 import { DotReason } from '@/components/dot-reason';
 import { ProgressBar } from '@/components/interior/progress-bar';
 
@@ -37,6 +36,13 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
   onOpenSettings,
 }) => {
   const [orbPaused, setOrbPaused] = useState(false);
+  const [pageHidden, setPageHidden] = useState(false);
+
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   const lvl = getCurrentLevel(streak);
   const nextLvl = LEVELS.find((l) => l.minDay > streak);
@@ -59,10 +65,7 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
   const recentDays = Array.from({ length: 14 }, (_, i) => startDay + i);
 
   return (
-    <GlassCard
-      blur={8}
-      className="relative p-6 border border-[var(--border-hairline)]"
-    >
+    <div className="relative rounded-[28px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]/90 backdrop-blur-xl p-6 shadow-[0_8px_28px_rgb(0_0_0/0.04)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.28)]">
       {/* Top row: Date kicker, Streak readout & Oxyn DotReason Focus Orb */}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -113,7 +116,7 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
             pattern="grid"
             color={orbColor}
             backOpacity={0.22}
-            paused={orbPaused || overlayOpen}
+            paused={orbPaused || overlayOpen || pageHidden}
             label={allDone ? 'Daily goals solved' : 'Study focus active'}
           />
         </button>
@@ -200,6 +203,6 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
           })}
         </div>
       </div>
-    </GlassCard>
+    </div>
   );
 };

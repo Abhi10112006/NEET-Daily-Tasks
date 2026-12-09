@@ -329,7 +329,12 @@ export const App: React.FC = () => {
         }}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start">
+      <main
+        aria-hidden={anyOverlayOpen || undefined}
+        className={`mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start transition-opacity duration-200 ${
+          anyOverlayOpen ? 'pointer-events-none opacity-25' : ''
+        }`}
+      >
         <aside className="lg:sticky lg:top-24 min-w-0">
           <ProgressCard
             studyDateKey={state.studyDateKey}

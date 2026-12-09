@@ -31,7 +31,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         if (!next) onCancel();
       }}
     >
-      <GlassDialogContent>
+      <GlassDialogContent dim={0.72} tint={0.88} blur={22}>
         <GlassDialogTitle>{title}</GlassDialogTitle>
         <GlassDialogDescription>{body}</GlassDialogDescription>
         <GlassDialogFooter>

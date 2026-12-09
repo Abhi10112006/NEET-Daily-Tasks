@@ -1,7 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Download, Heart, RotateCcw, Upload, X } from 'lucide-react';
 import type { AppSettings } from '@/types/task';
-import { DEVELOPER_NAME } from '@/utils/upi';
+import { DEVELOPER_NAME, DEVELOPER_UPI_ID } from '@/utils/upi';
+import { createNoAutofillProps } from '@/utils/noAutofill';
 import {
   GlassButton,
   GlassDialog,
@@ -37,6 +38,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onRequestReset,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dateNoAutofill = useMemo(() => createNoAutofillProps('dt'), []);
 
   return (
     <GlassDialog
@@ -45,7 +47,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         if (!next) onClose();
       }}
     >
-      <GlassDialogContent className="!w-[min(28rem,calc(100%-2rem))] !rounded-[28px] !p-6">
+      <GlassDialogContent
+        dim={0.72}
+        tint={0.88}
+        blur={22}
+        className="!w-[min(28rem,calc(100%-2rem))] !rounded-[28px] !p-6"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
             <GlassDialogTitle className="font-display text-lg font-bold tracking-tight">
@@ -81,17 +88,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Target NEET exam date */}
           <div>
             <label
-              htmlFor="settings-neet-date"
+              htmlFor={dateNoAutofill.id}
               className="block text-xs font-medium opacity-75 mb-1.5"
             >
               Target NEET exam date
             </label>
             <input
-              id="settings-neet-date"
               type="date"
-              autoComplete="off"
-              data-lpignore="true"
-              data-1p-ignore="true"
+              {...dateNoAutofill}
               value={settings.neetDate}
               onChange={(e) => {
                 if (e.target.value) onChangeNeetDate(e.target.value);
@@ -123,14 +127,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Support the Developer (UPI Donation) */}
-          <div className="rounded-2xl border border-current/12 bg-current/[0.04] p-4 space-y-3">
+          <div className="rounded-2xl border border-[#0F6FFF]/22 bg-gradient-to-br from-[#0F6FFF]/[0.09] via-current/[0.03] to-transparent p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-display text-sm font-semibold">
                   Support the developer
                 </div>
-                <p className="mt-0.5 text-xs opacity-70 leading-relaxed">
-                  Built by {DEVELOPER_NAME}. Donate via UPI to support updates.
+                <p className="mt-0.5 text-xs opacity-75 leading-relaxed">
+                  Crafted by {DEVELOPER_NAME} · <span className="font-mono">{DEVELOPER_UPI_ID}</span>
                 </p>
               </div>
               <Heart className="size-4 text-[#ff453a] fill-[#ff453a] shrink-0 mt-0.5" aria-hidden="true" />
@@ -138,6 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <GlassButton
               size="md"
               material="tinted"
+              tempo="quick"
               onClick={onOpenDonate}
               icon={<Heart className="size-3.5" />}
               iconPosition="start"

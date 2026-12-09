@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import type { Task, TaskCategory } from '@/types/task';
 import { haptic } from '@/utils/config';
+import { createNoAutofillProps } from '@/utils/noAutofill';
 import {
   Checkbox,
   GREEN_WAVE_COLORS,
@@ -49,6 +50,7 @@ export const TaskList: React.FC<TaskListProps> = ({
   const [filterCategory, setFilterCategory] = useState<FilterCategory>('All');
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const firstTaskId = todoTasks[0]?.id;
+  const editNoAutofill = useMemo(() => createNoAutofillProps('ed'), []);
 
   // Warm the Liquid Glass WebGL2 wave shaders quietly once idle so the first checkmark sweep is immediate
   useEffect(() => {
@@ -206,10 +208,10 @@ export const TaskList: React.FC<TaskListProps> = ({
             return (
               <motion.div
                 key={task.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.8 }}
+                exit={{ opacity: 0, y: -5, scale: 0.98 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.72 }}
                 ref={(el) => {
                   if (el) rowRefs.current.set(task.id, el);
                   else rowRefs.current.delete(task.id);
@@ -223,14 +225,8 @@ export const TaskList: React.FC<TaskListProps> = ({
                       size="sm"
                       value={editText}
                       autoFocus
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      aria-autocomplete="none"
-                      data-lpignore="true"
-                      data-1p-ignore="true"
-                      data-form-type="other"
+                      enterKeyHint="done"
+                      {...editNoAutofill}
                       onValueChange={(val) => setEditText(val)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') saveEdit(task.id);

@@ -12,19 +12,25 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
+html {
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  overscroll-behavior-x: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 body {
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  min-height: 100vh;
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  min-height: 100dvh;
+  margin: 0;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  touch-action: pan-y;
 }
 
 /* Allow text selection strictly inside editable text inputs */
@@ -34,6 +40,7 @@ textarea,
   user-select: text;
   -webkit-user-select: text;
   -webkit-touch-callout: default;
+  touch-action: auto;
 }
 
 /* Lock background scrolling & touch bleed-through whenever any overlay dialog is open */
@@ -49,6 +56,8 @@ html[data-overlay-open="true"] body {
   touch-action: none;
   pointer-events: auto;
   overscroll-behavior: none;
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
 }
 
 [data-overlay-scroll] {
@@ -57,8 +66,9 @@ html[data-overlay-open="true"] body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Subtle architectural ambient backdrop */
+/* Subtle architectural ambient backdrop (overflow-x: clip never creates a scroll container) */
 .app-canvas {
+  overflow-x: clip;
   background-color: var(--surface-canvas);
   background-image:
     radial-gradient(60% 42% at 15% 0%, rgba(15, 111, 255, 0.07) 0%, transparent 72%),

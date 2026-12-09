@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { TaskCategory, TaskType } from '@/types/task';
 import { haptic } from '@/utils/config';
+import { createNoAutofillProps } from '@/utils/noAutofill';
 import {
   GlassButton,
-  GlassCard,
   GlassInput,
   GlassTabs,
   type GlassTabOption,
@@ -30,9 +30,9 @@ export const AddTaskCard: React.FC<AddTaskCardProps> = ({ onAddTask }) => {
   const [text, setText] = useState('');
   const [selectedType, setSelectedType] = useState<TaskType>('once');
   const [selectedCategory, setSelectedCategory] = useState<TaskCategory>('Study');
+  const noAutofill = useMemo(() => createNoAutofillProps('nt'), []);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitTask = () => {
     const trimmed = text.trim();
     if (!trimmed) return;
     haptic();
@@ -41,30 +41,36 @@ export const AddTaskCard: React.FC<AddTaskCardProps> = ({ onAddTask }) => {
   };
 
   return (
-    <GlassCard blur={8} className="relative p-5 sm:p-6 border border-[var(--border-hairline)]">
-      <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+    <section
+      aria-label="Create task"
+      className="relative rounded-[28px] border border-[var(--border-hairline)] bg-[var(--surface-panel)]/90 backdrop-blur-xl p-5 sm:p-6 shadow-[0_8px_28px_rgb(0_0_0/0.04)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.28)]"
+    >
+      {/* Non-form group prevents Android Chrome & iOS Safari from attaching form autofill toolbars above the keyboard */}
+      <div role="group" aria-label="New task controls" className="space-y-4">
         <div className="flex items-center gap-2.5">
           <GlassInput
             size="lg"
             value={text}
             onValueChange={(next) => setText(next)}
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-autocomplete="none"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-form-type="other"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submitTask();
+              }
+            }}
+            enterKeyHint="done"
+            {...noAutofill}
             placeholder="Add a task for today..."
             aria-label="Add a task for today"
             clearLabel="Clear task text"
             className="!w-auto min-w-0 flex-1"
           />
           <GlassButton
-            type="submit"
+            type="button"
             size="lg"
             material="tinted"
+            tempo="quick"
+            onClick={submitTask}
             icon={<Plus className="size-4" />}
             iconPosition="start"
             className="bg-[#0F6FFF] text-white dark:bg-[#2E85FF] dark:text-white !px-5"
@@ -97,7 +103,7 @@ export const AddTaskCard: React.FC<AddTaskCardProps> = ({ onAddTask }) => {
             options={CATEGORY_OPTIONS}
           />
         </div>
-      </form>
-    </GlassCard>
+      </div>
+    </section>
   );
 };

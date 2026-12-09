@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
-import { Check, Copy, ExternalLink, Heart, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, Heart, ShieldCheck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   DEVELOPER_NAME,
@@ -10,6 +10,7 @@ import {
   parseUpiAmount,
 } from '@/utils/upi';
 import { haptic } from '@/utils/config';
+import { createNoAutofillProps } from '@/utils/noAutofill';
 import {
   GlassButton,
   GlassDialog,
@@ -41,6 +42,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
   const [customRaw, setCustomRaw] = useState('');
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const noAutofill = useMemo(() => createNoAutofillProps('amt'), []);
 
   useEffect(() => {
     return () => {
@@ -88,6 +90,10 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
     toast.success(ok ? `UPI ID copied: ${DEVELOPER_UPI_ID}` : DEVELOPER_UPI_ID);
   };
 
+  const cornerColor = copied
+    ? 'border-[#30d158]'
+    : 'border-[#0F6FFF] dark:border-[#4c9aff]';
+
   return (
     <GlassDialog
       open={open}
@@ -95,7 +101,12 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
         if (!next) onClose();
       }}
     >
-      <GlassDialogContent className="!w-[min(27rem,calc(100%-2rem))] !rounded-[28px] !p-6">
+      <GlassDialogContent
+        dim={0.72}
+        tint={0.88}
+        blur={22}
+        className="!w-[min(27.5rem,calc(100%-2rem))] !rounded-[28px] !p-6"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -104,7 +115,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
               <span>Support {DEVELOPER_NAME}</span>
             </GlassDialogTitle>
             <GlassDialogDescription className="!mt-1 text-xs leading-relaxed">
-              Fuel late-night development &amp; keep Daily Tasks completely free and ad-free via UPI.
+              Keep Daily Tasks fast, offline-ready, and ad-free with a quick UPI tip.
             </GlassDialogDescription>
           </div>
           <button
@@ -120,7 +131,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
         {/* Scrollable Body */}
         <div data-overlay-scroll="" className="min-h-0 flex-1 overflow-y-auto pr-0.5 space-y-4 pt-1">
           {/* Amount Chips — Liquid Glass Traveling Lens */}
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-2.5">
             <GlassTabs
               aria-label="Donation amount"
               size="md"
@@ -141,7 +152,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
                   initial={{ opacity: 0, y: -6, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   className="w-full"
                 >
                   <GlassInput
@@ -149,20 +160,14 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
                     start={<span className="font-mono text-sm font-semibold">₹</span>}
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    aria-autocomplete="none"
-                    data-lpignore="true"
-                    data-1p-ignore="true"
-                    data-form-type="other"
+                    enterKeyHint="done"
+                    {...noAutofill}
                     value={customRaw}
                     onValueChange={(val) => {
                       const digits = val.replace(/[^\d]/g, '').slice(0, 6);
                       setCustomRaw(digits);
                     }}
-                    placeholder="Enter custom amount (INR)"
+                    placeholder="e.g. 151"
                     aria-label="Custom donation amount in rupees"
                     clearLabel="Clear custom amount"
                     className="!w-full"
@@ -172,67 +177,155 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
             </AnimatePresence>
           </div>
 
-          {/* QR Code Showcase Frame */}
-          <div className="flex flex-col items-center rounded-3xl border border-current/10 bg-current/[0.04] px-5 py-5">
-            <motion.div
-              key={activeAmount ?? 'any'}
-              initial={{ opacity: 0.85, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="rounded-2xl bg-white p-3.5 shadow-[0_10px_28px_rgb(0_0_0/0.14)] ring-1 ring-black/5"
-              aria-label={`UPI QR code for ${DEVELOPER_NAME}`}
-            >
-              <QRCodeSVG
-                value={upiUri}
-                size={164}
-                level="M"
-                bgColor="#FFFFFF"
-                fgColor="#0B0D12"
-                title={`Scan to pay ${DEVELOPER_NAME} via UPI`}
-              />
-            </motion.div>
-
-            <div className="mt-3.5 text-center">
-              <div className="font-display text-xl font-bold tracking-tight tabular-nums inline-flex items-baseline gap-0.5">
+          {/* Creative UPI Collector Pass & Precision Viewfinder QR */}
+          <div className="relative overflow-hidden rounded-[24px] border border-current/12 bg-gradient-to-b from-[#0F6FFF]/[0.07] via-current/[0.03] to-current/[0.05] px-5 pt-4 pb-4.5">
+            {/* Pass Header Bar */}
+            <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-current/8">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <ShieldCheck className="size-3.5 text-[#30d158] shrink-0" aria-hidden="true" />
+                <span className="text-xs font-medium truncate">{DEVELOPER_NAME}</span>
+              </div>
+              <div className="font-display text-lg font-bold tracking-tight tabular-nums inline-flex items-baseline gap-0.5 shrink-0">
                 {activeAmount !== null ? (
                   <>
-                    <span>₹</span>
+                    <span className="text-sm opacity-75">₹</span>
                     <NumberFlow value={activeAmount} />
                   </>
                 ) : (
-                  <span className="text-base font-semibold">Any UPI amount</span>
+                  <span className="text-xs font-semibold opacity-80">Any amount</span>
                 )}
               </div>
-              <p className="mt-0.5 text-[11px] opacity-65">
-                Scan with GPay · PhonePe · Paytm · BHIM
+            </div>
+
+            {/* Precision Corner-Bracketed QR Viewfinder */}
+            <div className="mt-4 flex flex-col items-center">
+              <div className="relative p-2.5">
+                {/* 4 Precision Viewfinder Corner Brackets */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-0 size-5 rounded-tl-xl border-t-[2.5px] border-l-[2.5px] transition-colors duration-300 ${cornerColor}`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 right-0 size-5 rounded-tr-xl border-t-[2.5px] border-r-[2.5px] transition-colors duration-300 ${cornerColor}`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute bottom-0 left-0 size-5 rounded-bl-xl border-b-[2.5px] border-l-[2.5px] transition-colors duration-300 ${cornerColor}`}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute bottom-0 right-0 size-5 rounded-br-xl border-b-[2.5px] border-r-[2.5px] transition-colors duration-300 ${cornerColor}`}
+                />
+
+                <motion.div
+                  key={activeAmount ?? 'any'}
+                  initial={{ opacity: 0.88, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  className="relative overflow-hidden rounded-2xl bg-white p-3.5 shadow-[0_12px_30px_rgb(0_0_0/0.18)] ring-1 ring-black/6"
+                  aria-label={`UPI QR code for ${DEVELOPER_NAME}`}
+                >
+                  <QRCodeSVG
+                    value={upiUri}
+                    size={164}
+                    level="H"
+                    bgColor="#FFFFFF"
+                    fgColor="#0B0D12"
+                    title={`Scan to pay ${DEVELOPER_NAME} via UPI`}
+                  />
+
+                  {/* Centered Rupee Medallion (safe under level="H" 30% error correction) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                  >
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white shadow-sm ring-2 ring-white">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-[#0F6FFF] text-white font-display text-xs font-bold">
+                        ₹
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* Subtle GPU-only Laser Scan Shimmer */}
+                  <motion.div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2 top-2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-[#0F6FFF]/55 to-transparent"
+                    animate={{ y: [0, 172, 0] }}
+                    transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
+                  />
+                </motion.div>
+              </div>
+
+              <p className="mt-3 text-[11px] opacity-65 tracking-tight">
+                GPay · PhonePe · Paytm · BHIM · Any UPI App
               </p>
             </div>
           </div>
 
-          {/* UPI ID Row with Liquid Glass Copy Button */}
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-current/12 bg-current/[0.04] px-3.5 py-2.5">
-            <div className="min-w-0">
-              <div className="text-[11px] opacity-60">UPI ID</div>
-              <div className="font-mono text-xs sm:text-[13px] font-medium truncate tabular-nums">
+          {/* Creative Unified Tactile UPI Copy Capsule */}
+          <div
+            className={`group flex items-center justify-between gap-2.5 rounded-2xl border px-3.5 py-2.5 transition-colors duration-200 ${
+              copied
+                ? 'border-[#30d158]/50 bg-[#30d158]/[0.10]'
+                : 'border-current/14 bg-current/[0.04]'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={handleCopyUpi}
+              className="min-w-0 flex-1 text-left cursor-pointer outline-none"
+              title="Tap to copy UPI ID"
+            >
+              <div className="flex items-center gap-1.5 text-[11px] opacity-60">
+                <span>Direct UPI ID</span>
+                <span aria-hidden="true">·</span>
+                <span>{copied ? 'Ready to paste' : 'Tap to copy'}</span>
+              </div>
+              <div className="mt-0.5 font-mono text-xs sm:text-[13px] font-semibold truncate tabular-nums">
                 {DEVELOPER_UPI_ID}
               </div>
-            </div>
-            <GlassButton
-              size="sm"
-              material="tinted"
-              tempo="quick"
+            </button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={handleCopyUpi}
               aria-label={`Copy UPI ID ${DEVELOPER_UPI_ID}`}
-              icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              iconPosition="start"
-              className={
+              className={`relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold cursor-pointer transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[#0F6FFF] ${
                 copied
-                  ? 'bg-[#30d158] text-[#052210]'
-                  : 'bg-black/[0.08] text-neutral-900 dark:bg-white/[0.15] dark:text-white'
-              }
+                  ? 'bg-[#30d158] text-[#052210] shadow-[0_6px_18px_rgba(48,209,88,0.35)]'
+                  : 'bg-[#0F6FFF]/14 text-[#0F6FFF] hover:bg-[#0F6FFF]/22 dark:bg-[#2E85FF]/20 dark:text-[#7cc0ff] dark:hover:bg-[#2E85FF]/30'
+              }`}
             >
-              {copied ? 'Copied' : 'Copy'}
-            </GlassButton>
+              <AnimatePresence mode="wait" initial={false}>
+                {copied ? (
+                  <motion.span
+                    key="copied"
+                    initial={{ opacity: 0, scale: 0.75 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.75 }}
+                    transition={{ duration: 0.16 }}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <Check className="size-3.5 stroke-[2.75]" />
+                    <span>Copied</span>
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="copy"
+                    initial={{ opacity: 0, scale: 0.75 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.75 }}
+                    transition={{ duration: 0.16 }}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <Copy className="size-3.5" />
+                    <span>Copy ID</span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
           </div>
 
           {/* Primary UPI App Launch CTA */}
@@ -240,6 +333,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
             asChild
             size="lg"
             material="tinted"
+            tempo="quick"
             icon={<ExternalLink className="size-4" />}
             iconPosition="end"
             className="w-full justify-center bg-[#0F6FFF] text-white dark:bg-[#2E85FF] dark:text-white"
