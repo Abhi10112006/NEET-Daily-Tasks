@@ -18,6 +18,7 @@ export {
   type GlassDialogTriggerProps,
 } from './glass-dialog';
 export { GlassInput, GlassInputError, type GlassInputProps } from './glass-input';
+export { GlassSelect, type GlassSelectOption, type GlassSelectProps } from './glass-select';
 export { GlassTabs, type GlassTabOption, type GlassTabsProps } from './glass-tabs';
 export {
   GlassToast,

@@ -51,16 +51,64 @@ html[data-overlay-open="true"] body {
   touch-action: none;
 }
 
+/* Upgraded smooth popup appearing & disappearing choreography for all Liquid Glass modals */
 [data-slot="dialog-backdrop"],
 [data-slot="alert-dialog-backdrop"] {
   touch-action: none;
   pointer-events: auto;
   overscroll-behavior: none;
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  backdrop-filter: blur(16px) saturate(1.15);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-[data-overlay-scroll] {
+[data-slot="dialog-backdrop"][data-starting-style],
+[data-slot="alert-dialog-backdrop"][data-starting-style],
+[data-slot="dialog-backdrop"][data-ending-style],
+[data-slot="alert-dialog-backdrop"][data-ending-style] {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0px) saturate(1);
+  backdrop-filter: blur(0px) saturate(1);
+}
+
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  will-change: transform, opacity, scale;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    scale 520ms linear(0, 0.12, 0.38, 0.68, 0.91, 1.03, 1.055, 1.04, 1.02, 1.005, 0.998, 1) !important;
+}
+
+[data-slot="dialog-content"][data-starting-style],
+[data-slot="alert-dialog-content"][data-starting-style] {
+  opacity: 0;
+  scale: 0.93;
+  translate: 0 20px;
+}
+
+[data-slot="dialog-content"][data-ending-style],
+[data-slot="alert-dialog-content"][data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+  translate: 0 12px;
+  transition:
+    opacity 170ms cubic-bezier(0.32, 0, 0.67, 0),
+    translate 190ms cubic-bezier(0.32, 0, 0.67, 0),
+    scale 190ms cubic-bezier(0.32, 0, 0.67, 0) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    translate: 0 0 !important;
+    scale: 1 !important;
+  }
+}
+
+[data-overlay-scroll],
+[data-glass-popup] {
   overscroll-behavior: contain;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;

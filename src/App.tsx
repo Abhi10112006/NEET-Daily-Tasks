@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { AppState, TaskCategory, TaskType } from '@/types/task';
-import { haptic, uid } from '@/utils/config';
+import type { AppState, CelebrationPayload, TaskCategory, TaskType } from '@/types/task';
+import { formatFullDate, haptic, uid } from '@/utils/config';
 import {
   createInitialState,
   exportBackup,
@@ -8,7 +8,11 @@ import {
   parseBackupFile,
   saveState,
 } from '@/utils/storage';
-import { applyCompletionAwardIfNeeded, applyRolloverIfNeeded } from '@/utils/rollover';
+import {
+  applyRolloverIfNeeded,
+  completeTaskWithGamification,
+  undoCompletedTaskWithGamification,
+} from '@/utils/rollover';
 import { triggerConfetti } from '@/utils/confetti';
 import { Header } from '@/components/Header';
 import { ProgressCard } from '@/components/ProgressCard';
@@ -19,6 +23,8 @@ import { JourneyModal } from '@/components/JourneyModal';
 import { SettingsModal } from '@/components/SettingsModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { DonateModal } from '@/components/DonateModal';
+import { CelebrationOverlay } from '@/components/CelebrationOverlay';
+import { UndoDeleteBanner, type UndoBannerPayload } from '@/components/UndoDeleteBanner';
 import { GlassToaster, toast } from '@/components/liquid-glass';
 
 interface ConfirmState {
@@ -34,6 +40,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
 }
 
+function formatRolloverHourLabel(hour: number): string {
+  if (hour === 0) return '12:00 AM';
+  if (hour < 12) return `${hour}:00 AM`;
+  if (hour === 12) return '12:00 PM';
+  return `${hour - 12}:00 PM`;
+}
+
 export const App: React.FC = () => {
   const [state, setState] = useState<AppState>(() => {
     const initial = loadState();
@@ -44,6 +57,8 @@ export const App: React.FC = () => {
   const [journeyOpen, setJourneyOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [donateOpen, setDonateOpen] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationPayload | null>(null);
+  const [undoBanner, setUndoBanner] = useState<UndoBannerPayload | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>({
     open: false,
     title: 'Confirm',
@@ -52,6 +67,9 @@ export const App: React.FC = () => {
   });
 
   const confettiRef = useRef<HTMLCanvasElement | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
   const anyOverlayOpen = journeyOpen || settingsOpen || donateOpen || confirmDialog.open;
 
   const notify = useCallback((message: string, kind: 'info' | 'success' = 'info') => {
@@ -85,7 +103,7 @@ export const App: React.FC = () => {
 
     const blockBackgroundTouch = (event: TouchEvent) => {
       const target = event.target as HTMLElement | null;
-      const scrollContainer = target?.closest('[data-overlay-scroll]');
+      const scrollContainer = target?.closest('[data-overlay-scroll], [data-glass-popup]');
       if (!scrollContainer) {
         event.preventDefault();
       }
@@ -187,25 +205,22 @@ export const App: React.FC = () => {
   };
 
   const handleCompleteTask = (id: string) => {
-    setState((prev) => {
-      const updated: AppState = {
-        ...prev,
-        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)),
-      };
-      const award = applyCompletionAwardIfNeeded(updated);
-      if (award.awarded) {
-        if (award.message) notify(award.message, 'success');
-        triggerConfetti(confettiRef.current);
-      }
-      return award.nextState;
-    });
+    const result = completeTaskWithGamification(stateRef.current, id);
+    if (result.xpGained === 0 && !result.fullDayAwarded) return;
+
+    setState(result.nextState);
+
+    if (result.celebration) {
+      setCelebration(result.celebration);
+      triggerConfetti(confettiRef.current);
+    } else if (result.xpGained > 0) {
+      toast.success(`+${result.xpGained} XP earned`, { duration: 2400 });
+    }
   };
 
   const handleUndoTask = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, done: false } : t)),
-    }));
+    setState((prev) => undoCompletedTaskWithGamification(prev, id));
+    toast('Moved back to To do', { duration: 2600 });
   };
 
   const handleEditTask = (id: string, newText: string) => {
@@ -216,10 +231,32 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteTask = (id: string) => {
+    const currentTasks = stateRef.current.tasks;
+    const removedIndex = currentTasks.findIndex((t) => t.id === id);
+    if (removedIndex === -1) return;
+    const removedTask = currentTasks[removedIndex];
+
+    haptic();
     setState((prev) => ({
       ...prev,
       tasks: prev.tasks.filter((t) => t.id !== id),
     }));
+
+    setUndoBanner({
+      id: uid(),
+      title: 'Task deleted',
+      description: removedTask.text,
+      onUndo: () => {
+        setState((prev) => {
+          if (prev.tasks.some((t) => t.id === removedTask.id)) return prev;
+          const restored = [...prev.tasks];
+          const targetIdx = Math.min(removedIndex, restored.length);
+          restored.splice(targetIdx, 0, removedTask);
+          return { ...prev, tasks: restored };
+        });
+        toast.success('Task restored', { duration: 2200 });
+      },
+    });
   };
 
   const openConfirm = (title: string, body: string, onConfirm: () => void) => {
@@ -231,10 +268,22 @@ export const App: React.FC = () => {
   };
 
   const handleClearAll = () => {
-    if (state.tasks.length === 0) return;
+    if (stateRef.current.tasks.length === 0) return;
     openConfirm('Clear all tasks?', 'This will remove all current tasks from your list.', () => {
+      const snapshot = [...stateRef.current.tasks];
       setState((prev) => ({ ...prev, tasks: [] }));
-      notify('All tasks cleared.');
+      setUndoBanner({
+        id: uid(),
+        title: 'All tasks cleared',
+        description: `${snapshot.length} task${snapshot.length === 1 ? '' : 's'} removed`,
+        onUndo: () => {
+          setState((prev) => ({
+            ...prev,
+            tasks: prev.tasks.length === 0 ? snapshot : [...snapshot, ...prev.tasks],
+          }));
+          toast.success('Tasks restored', { duration: 2200 });
+        },
+      });
     });
   };
 
@@ -243,6 +292,7 @@ export const App: React.FC = () => {
       ...prev,
       settings: { ...prev.settings, neetDate: date },
     }));
+    toast.success(`Target exam set to ${formatFullDate(date)}`, { duration: 2800 });
   };
 
   const handleChangeRolloverHour = (hour: number) => {
@@ -254,7 +304,7 @@ export const App: React.FC = () => {
       const rolled = applyRolloverIfNeeded(withHour);
       return rolled.nextState;
     });
-    notify(`New day will start at ${hour}:00.`);
+    notify(`New day will start at ${formatRolloverHourLabel(hour)}.`);
   };
 
   const handleExport = () => {
@@ -280,9 +330,10 @@ export const App: React.FC = () => {
     setSettingsOpen(false);
     openConfirm(
       'Reset all data?',
-      'This will erase your tasks, streak, and 100-day history and start fresh.',
+      'This will erase your tasks, streak, XP, badges, and sprint history and start fresh.',
       () => {
         setState(createInitialState());
+        setCelebration(null);
         notify('App reset to Day 1.');
       }
     );
@@ -294,7 +345,7 @@ export const App: React.FC = () => {
     // Let Settings exit cleanly before rising the Liquid Glass Donate dialog
     window.setTimeout(() => {
       setDonateOpen(true);
-    }, 170);
+    }, 180);
   };
 
   const todoTasks = state.tasks.filter((t) => !t.done);
@@ -305,6 +356,12 @@ export const App: React.FC = () => {
     <div className="app-canvas min-h-screen flex flex-col">
       {/* Gentle Confetti Canvas */}
       <canvas ref={confettiRef} id="confetti-canvas" />
+
+      {/* Celebration Banner for Full Day Clears, Level Ups & Badges */}
+      <CelebrationOverlay
+        celebration={celebration}
+        onDismiss={() => setCelebration(null)}
+      />
 
       <Header
         activeSection={activeSection}
@@ -342,6 +399,9 @@ export const App: React.FC = () => {
             neetDate={state.settings.neetDate}
             theme={state.settings.theme}
             streak={state.streak}
+            bestStreak={state.bestStreak}
+            xp={state.xp}
+            unlockedBadgesCount={state.unlockedBadgeIds.length}
             streakSavers={state.streakSavers}
             totalTasks={state.tasks.length}
             doneTasks={doneTasks.length}
@@ -370,21 +430,34 @@ export const App: React.FC = () => {
             onClearAll={handleClearAll}
           />
 
-          <DoneDrawer doneTasks={doneTasks} onUndoTask={handleUndoTask} />
+          <DoneDrawer
+            doneTasks={doneTasks}
+            streak={state.streak}
+            onUndoTask={handleUndoTask}
+          />
         </div>
       </main>
 
       {/* Modals & Liquid Glass Toaster */}
       <JourneyModal
         open={journeyOpen}
+        studyDateKey={state.studyDateKey}
+        neetDate={state.settings.neetDate}
         dayNumber={state.dayNumber}
         streak={state.streak}
+        bestStreak={state.bestStreak}
+        xp={state.xp}
+        fullDaysCount={state.fullDaysCount}
+        tasksCompletedTotal={state.tasksCompletedTotal}
+        studyTasksCompleted={state.studyTasksCompleted}
+        unlockedBadgeIds={state.unlockedBadgeIds}
         history={state.history}
         onClose={() => setJourneyOpen(false)}
       />
 
       <SettingsModal
         open={settingsOpen}
+        studyDateKey={state.studyDateKey}
         settings={state.settings}
         onClose={() => setSettingsOpen(false)}
         onToggleTheme={handleToggleTheme}
@@ -408,6 +481,11 @@ export const App: React.FC = () => {
           closeConfirm();
           fn?.();
         }}
+      />
+
+      <UndoDeleteBanner
+        payload={undoBanner}
+        onDismiss={() => setUndoBanner(null)}
       />
 
       <GlassToaster side="bottom" align="center" title="Updates" />

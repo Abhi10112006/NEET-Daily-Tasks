@@ -29,9 +29,15 @@ export interface AppState {
   studyDateKey: string;
   dayNumber: number;
   streak: number;
+  bestStreak: number;
   fullDaysCount: number;
   streakSavers: number;
   todayAwarded: boolean;
+  xp: number;
+  tasksCompletedTotal: number;
+  studyTasksCompleted: number;
+  examCountdownClear: boolean;
+  unlockedBadgeIds: string[];
   history: DayHistory[];
   tasks: Task[];
 }
@@ -39,6 +45,26 @@ export interface AppState {
 export interface LevelInfo {
   level: number;
   name: string;
+  minXp: number;
   minDay: number;
   range: string;
+  tagline: string;
+}
+
+export interface BadgeInfo {
+  id: string;
+  name: string;
+  description: string;
+  category: 'streak' | 'mastery' | 'exam';
+  accent: string;
+}
+
+export interface CelebrationPayload {
+  id: string;
+  kind: 'full-day' | 'level-up' | 'badge';
+  title: string;
+  subtitle: string;
+  xpGained: number;
+  unlockedBadges: BadgeInfo[];
+  newLevel?: LevelInfo;
 }

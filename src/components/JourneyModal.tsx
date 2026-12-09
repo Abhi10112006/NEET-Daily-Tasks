@@ -1,9 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
-import { Award, Check, Flame, Shield, X } from 'lucide-react';
+import {
+  Award,
+  Check,
+  Compass,
+  Flame,
+  Lock,
+  Shield,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
 import type { DayHistory } from '@/types/task';
-import { LEVELS, getCurrentLevel, haptic } from '@/utils/config';
+import {
+  BADGES,
+  LEVELS,
+  getLevelProgress,
+  getStreakMultiplier,
+  haptic,
+} from '@/utils/config';
 import { computeJourneyStats, getDayInspectorInfo } from '@/utils/journey';
 import { ProgressBar } from '@/components/interior/progress-bar';
 import {
@@ -15,30 +31,53 @@ import {
   type GlassTabOption,
 } from '@/components/liquid-glass';
 
-type JourneyTab = 'map' | 'levels';
+type JourneyTab = 'map' | 'levels' | 'badges';
 
 const JOURNEY_TABS: readonly GlassTabOption<JourneyTab>[] = [
-  { value: 'map', label: '100-Day Map' },
-  { value: 'levels', label: '7 Levels' },
+  { value: 'map', label: 'Sprint Map' },
+  { value: 'levels', label: '8 Levels' },
+  { value: 'badges', label: 'Badges' },
 ];
 
 interface JourneyModalProps {
   open: boolean;
+  studyDateKey: string;
+  neetDate: string;
   dayNumber: number;
   streak: number;
+  bestStreak: number;
+  xp: number;
+  fullDaysCount: number;
+  tasksCompletedTotal: number;
+  studyTasksCompleted: number;
+  unlockedBadgeIds: string[];
   history: DayHistory[];
   onClose: () => void;
 }
 
 export const JourneyModal: React.FC<JourneyModalProps> = ({
   open,
+  studyDateKey,
+  neetDate,
   dayNumber,
   streak,
+  bestStreak,
+  xp,
+  fullDaysCount,
+  tasksCompletedTotal,
+  studyTasksCompleted,
+  unlockedBadgeIds,
   history,
   onClose,
 }) => {
   const [tab, setTab] = useState<JourneyTab>('map');
-  const [selectedDay, setSelectedDay] = useState<number>(() => Math.max(1, Math.min(100, dayNumber)));
+
+  const stats = useMemo(
+    () => computeJourneyStats(dayNumber, history, studyDateKey, neetDate),
+    [dayNumber, history, studyDateKey, neetDate]
+  );
+
+  const [selectedDay, setSelectedDay] = useState<number>(() => stats.activeDay);
 
   const historyMap = useMemo(() => {
     const map = new Map<number, DayHistory['status']>();
@@ -46,13 +85,16 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
     return map;
   }, [history]);
 
-  const stats = useMemo(() => computeJourneyStats(dayNumber, history), [dayNumber, history]);
-  const currentLvl = getCurrentLevel(streak);
-  const clampedSelected = Math.max(1, Math.min(100, selectedDay));
+  const unlockedSet = useMemo(() => new Set(unlockedBadgeIds), [unlockedBadgeIds]);
+  const levelProgress = useMemo(() => getLevelProgress(xp), [xp]);
+  const multiplier = getStreakMultiplier(streak);
+
+  const clampedSelected = Math.max(1, Math.min(stats.sprintTotalDays, selectedDay));
   const selectedInfo = getDayInspectorInfo(
     clampedSelected,
     stats.activeDay,
-    historyMap.get(clampedSelected)
+    historyMap.get(clampedSelected),
+    stats.sprintTotalDays
   );
 
   const statusTone =
@@ -63,6 +105,34 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
       : selectedInfo.status === 'today'
       ? 'text-[#0F6FFF] dark:text-[#5aa9ff]'
       : 'opacity-70';
+
+  const getBadgeProgressLabel = (badgeId: string): string => {
+    const topStreak = Math.max(bestStreak, streak);
+    switch (badgeId) {
+      case 'first_spark':
+        return `${Math.min(1, tasksCompletedTotal)}/1 task`;
+      case 'clean_sweep':
+        return `${Math.min(1, fullDaysCount)}/1 day`;
+      case 'ignition_3':
+        return `${Math.min(3, topStreak)}/3 streak`;
+      case 'week_warrior':
+        return `${Math.min(7, topStreak)}/7 streak`;
+      case 'shield_bearer':
+        return `${Math.min(14, fullDaysCount)}/14 days`;
+      case 'study_50':
+        return `${Math.min(50, studyTasksCompleted)}/50 study`;
+      case 'month_mastery':
+        return `${Math.min(30, topStreak)}/30 streak`;
+      case 'halfway_hero':
+        return `${Math.min(50, fullDaysCount)}/50 days`;
+      case 'final_countdown':
+        return stats.examPacing.daysLeft <= 30 ? 'Active window' : `${stats.examPacing.daysLeft}d away`;
+      case 'sprint_legend':
+        return `${Math.min(100, fullDaysCount)}/100 days`;
+      default:
+        return '';
+    }
+  };
 
   return (
     <GlassDialog
@@ -75,30 +145,54 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
         dim={0.72}
         tint={0.88}
         blur={22}
-        className="!w-[min(37rem,calc(100%-2rem))] !rounded-[28px] !p-6"
+        className="!w-[min(38rem,calc(100%-2rem))] !rounded-[30px] !p-6"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <GlassDialogTitle className="font-display text-lg font-bold tracking-tight">
-              100-Day Sprint
+              {stats.sprintTotalDays}-Day Exam Sprint
             </GlassDialogTitle>
             <GlassDialogDescription className="!mt-0.5 text-xs">
-              {stats.phaseName} · Day {stats.activeDay} of 100
+              {stats.phaseName} · Day {stats.activeDay} of {stats.sprintTotalDays} ·{' '}
+              {stats.examPacing.daysLeft}d to exam
             </GlassDialogDescription>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-current/10 hover:bg-current/15 transition-colors cursor-pointer"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-current/10 hover:bg-current/16 active:scale-92 transition-all cursor-pointer"
           >
             <X className="size-4" />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div data-overlay-scroll="" className="min-h-0 flex-1 overflow-y-auto pr-1 -mr-1 space-y-5 pt-1">
+        <div
+          data-overlay-scroll=""
+          className="min-h-0 flex-1 overflow-y-auto pr-1 -mr-1 space-y-4 pt-1"
+        >
+          {/* Adaptive Exam Pacing Banner */}
+          <div className="flex items-start gap-3 rounded-2xl border border-[#0F6FFF]/22 bg-gradient-to-br from-[#0F6FFF]/[0.10] via-current/[0.03] to-transparent px-4 py-3">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#0F6FFF]/15 text-[#0F6FFF] dark:text-[#6db5ff] mt-0.5">
+              <Compass className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-xs font-bold">
+                  {stats.examPacing.phaseTitle}
+                </span>
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#0F6FFF] dark:text-[#6db5ff]">
+                  {stats.examPacing.daysLeft}d left
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs opacity-75 leading-relaxed">
+                {stats.examPacing.phaseAdvice}
+              </p>
+            </div>
+          </div>
+
           {/* Hero Metrics Strip + Spring Progress Bar */}
           <div className="rounded-2xl border border-current/10 bg-current/[0.04] p-4 space-y-4">
             <div className="grid grid-cols-3 gap-3 divide-x divide-current/10">
@@ -106,14 +200,18 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 <div className="text-[11px] opacity-65">Completed</div>
                 <div className="mt-0.5 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-1">
                   <NumberFlow value={stats.completedDays} />
-                  <span className="font-mono text-xs font-normal opacity-55">/100</span>
+                  <span className="font-mono text-xs font-normal opacity-55">
+                    /{stats.sprintTotalDays}
+                  </span>
                 </div>
               </div>
               <div className="px-3">
-                <div className="text-[11px] opacity-65">Active streak</div>
+                <div className="text-[11px] opacity-65">Total XP</div>
                 <div className="mt-0.5 font-display text-xl font-bold tabular-nums inline-flex items-baseline gap-1">
-                  <NumberFlow value={streak} />
-                  <span className="text-xs font-normal opacity-55">days</span>
+                  <NumberFlow value={xp} />
+                  <span className="text-[11px] font-semibold text-[#f59e0b]">
+                    {multiplier > 1 ? `${multiplier}x` : 'XP'}
+                  </span>
                 </div>
               </div>
               <div className="pl-3">
@@ -127,16 +225,16 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
 
             <ProgressBar
               value={stats.completedDays + stats.savedDays}
-              max={100}
-              label={`${stats.completedDays + stats.savedDays} of 100 days logged`}
-              completeLabel="100-Day NEET Sprint Completed!"
+              max={stats.sprintTotalDays}
+              label={`${stats.completedDays + stats.savedDays} of ${stats.sprintTotalDays} sprint days logged`}
+              completeLabel={`${stats.sprintTotalDays}-Day Exam Sprint Conquered!`}
             />
           </div>
 
-          {/* Traveling-Lens View Switcher */}
+          {/* Traveling-Lens 3-Way View Switcher */}
           <div className="flex justify-center">
             <GlassTabs
-              aria-label="100-day view mode"
+              aria-label="Exam sprint view mode"
               size="sm"
               value={tab}
               onValueChange={(next) => {
@@ -148,7 +246,7 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
           </div>
 
           <AnimatePresence mode="wait" initial={false}>
-            {tab === 'map' ? (
+            {tab === 'map' && (
               <motion.div
                 key="map-view"
                 initial={{ opacity: 0, y: 6 }}
@@ -157,19 +255,19 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 transition={{ duration: 0.16, ease: 'easeOut' }}
                 className="space-y-4"
               >
-                {/* Interactive 10x10 Day Matrix */}
+                {/* Interactive Adaptive Day Matrix */}
                 <div
                   className="grid grid-cols-10 gap-1.5"
                   role="grid"
-                  aria-label="100-day progress grid"
+                  aria-label={`${stats.sprintTotalDays}-day progress grid`}
                 >
-                  {Array.from({ length: 100 }, (_, i) => {
+                  {Array.from({ length: stats.sprintTotalDays }, (_, i) => {
                     const d = i + 1;
                     const status = historyMap.get(d);
                     const isToday = d === stats.activeDay;
                     const isPastMissed = !status && d < stats.activeDay;
                     const isSelected = d === clampedSelected;
-                    const isMilestone = d % 14 === 0 || d === 100;
+                    const isMilestone = d % 14 === 0 || d === stats.sprintTotalDays;
 
                     let cellClass =
                       'bg-current/[0.05] hover:bg-current/[0.11] opacity-75';
@@ -247,13 +345,15 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="size-1.5 rounded-full bg-[#f59e0b] inline-block" />
-                      Shield day
+                      Milestone
                     </span>
                   </div>
-                  <span className="font-mono tabular-nums">{stats.remainingDays}d left</span>
+                  <span className="font-mono tabular-nums">{stats.remainingDays}d left in sprint</span>
                 </div>
               </motion.div>
-            ) : (
+            )}
+
+            {tab === 'levels' && (
               <motion.div
                 key="levels-view"
                 initial={{ opacity: 0, y: 6 }}
@@ -262,13 +362,24 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                 transition={{ duration: 0.16, ease: 'easeOut' }}
                 className="space-y-2.5"
               >
+                <div className="flex items-center justify-between rounded-2xl border border-current/10 bg-current/[0.04] px-4 py-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="size-4 text-[#0F6FFF]" />
+                    <span className="font-semibold">
+                      Earn +25 XP per Study task, +20 XP others, +100 XP full day clear
+                    </span>
+                  </div>
+                </div>
+
                 {LEVELS.map((l, idx) => {
-                  const isCurrent = l.level === currentLvl.level;
-                  const unlocked = streak >= l.minDay;
-                  const nextMin = LEVELS[idx + 1]?.minDay ?? 100;
-                  const span = Math.max(1, nextMin - l.minDay);
+                  const isCurrent = l.level === levelProgress.current.level;
+                  const unlocked = xp >= l.minXp;
+                  const nextMin = LEVELS[idx + 1]?.minXp ?? l.minXp;
+                  const span = Math.max(1, nextMin - l.minXp);
                   const pct = isCurrent
-                    ? Math.max(0, Math.min(100, Math.round(((streak - l.minDay) / span) * 100)))
+                    ? levelProgress.next
+                      ? Math.max(6, Math.min(100, Math.round(((xp - l.minXp) / span) * 100)))
+                      : 100
                     : unlocked
                     ? 100
                     : 0;
@@ -297,8 +408,8 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                               <Check className="size-3.5 stroke-[2.75]" />
                             ) : isCurrent ? (
                               <Flame className="size-3.5" />
-                            ) : l.level === 7 ? (
-                              <Award className="size-3.5" />
+                            ) : l.level === LEVELS.length ? (
+                              <Trophy className="size-3.5" />
                             ) : (
                               l.level
                             )}
@@ -307,12 +418,12 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                             <div className="text-xs font-semibold truncate">
                               Level {l.level} · {l.name}
                             </div>
-                            <div className="text-[11px] opacity-60">
+                            <div className="text-[11px] opacity-65 truncate">
                               {isCurrent
-                                ? 'Current tier'
+                                ? l.tagline
                                 : unlocked
                                 ? 'Unlocked'
-                                : `${Math.max(0, l.minDay - streak)} more streak days`}
+                                : `${Math.max(0, l.minXp - xp).toLocaleString()} XP needed`}
                             </div>
                           </div>
                         </div>
@@ -325,14 +436,83 @@ export const JourneyModal: React.FC<JourneyModalProps> = ({
                       {isCurrent && (
                         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-current/10">
                           <div
-                            className="h-full rounded-full bg-[#0F6FFF] dark:bg-[#2E85FF] transition-all duration-300"
-                            style={{ width: `${Math.max(6, pct)}%` }}
+                            className="h-full rounded-full bg-gradient-to-r from-[#0F6FFF] to-[#30d158] transition-all duration-300"
+                            style={{ width: `${pct}%` }}
                           />
                         </div>
                       )}
                     </div>
                   );
                 })}
+              </motion.div>
+            )}
+
+            {tab === 'badges' && (
+              <motion.div
+                key="badges-view"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="space-y-3"
+              >
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <span className="opacity-70">
+                    Earned milestones stay permanently in your trophy case
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums">
+                    {unlockedSet.size}/{BADGES.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {BADGES.map((badge) => {
+                    const isUnlocked = unlockedSet.has(badge.id);
+                    const progressText = getBadgeProgressLabel(badge.id);
+
+                    return (
+                      <div
+                        key={badge.id}
+                        className={`relative flex items-start gap-3 rounded-2xl border p-3.5 transition-all ${
+                          isUnlocked
+                            ? 'border-current/15 bg-current/[0.06] shadow-[0_4px_16px_rgb(0_0_0/0.06)]'
+                            : 'border-current/8 bg-current/[0.02] opacity-70'
+                        }`}
+                      >
+                        <div
+                          className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+                          style={{
+                            backgroundColor: isUnlocked ? `${badge.accent}24` : 'rgba(128,128,128,0.12)',
+                            color: isUnlocked ? badge.accent : 'currentColor',
+                          }}
+                        >
+                          {isUnlocked ? (
+                            <Award className="size-4.5" />
+                          ) : (
+                            <Lock className="size-4 opacity-50" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold truncate">
+                              {badge.name}
+                            </span>
+                            <span
+                              className={`font-mono text-[10px] font-semibold shrink-0 ${
+                                isUnlocked ? 'text-[#30d158]' : 'opacity-55'
+                              }`}
+                            >
+                              {isUnlocked ? 'Unlocked' : progressText}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] opacity-70 leading-snug">
+                            {badge.description}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

@@ -1,12 +1,15 @@
 import type { DayHistory } from '@/types/task';
+import { computeExamPacing, type ExamPacingPlan } from './config';
 
 export interface JourneyStats {
   completedDays: number;
   savedDays: number;
   activeDay: number;
+  sprintTotalDays: number;
   remainingDays: number;
   consistencyPercent: number;
   phaseName: string;
+  examPacing: ExamPacingPlan;
 }
 
 export interface DayInspectorInfo {
@@ -17,24 +20,31 @@ export interface DayInspectorInfo {
   isMilestone: boolean;
 }
 
-export function getPhaseForDay(day: number): string {
-  if (day <= 25) return 'Phase 1 · Foundation';
-  if (day <= 50) return 'Phase 2 · Momentum';
-  if (day <= 75) return 'Phase 3 · Deep Focus';
+export function getPhaseForDay(day: number, sprintTotal = 100): string {
+  const ratio = day / Math.max(1, sprintTotal);
+  if (ratio <= 0.25) return 'Phase 1 · Foundation';
+  if (ratio <= 0.5) return 'Phase 2 · Momentum';
+  if (ratio <= 0.75) return 'Phase 3 · Deep Focus';
   return 'Phase 4 · Peak Sprint';
 }
 
 export function computeJourneyStats(
   dayNumber: number,
-  history: DayHistory[]
+  history: DayHistory[],
+  studyDateKey = '2026-12-09',
+  neetDate = '2027-05-02'
 ): JourneyStats {
-  const activeDay = Math.max(1, Math.min(100, dayNumber));
+  const examPacing = computeExamPacing(studyDateKey, neetDate, dayNumber);
+  const sprintTotalDays = examPacing.sprintTotalDays;
+  const activeDay = Math.max(1, Math.min(sprintTotalDays, dayNumber));
   let completedDays = 0;
   let savedDays = 0;
   const seen = new Set<number>();
 
   for (const entry of history) {
-    if (entry.dayNumber < 1 || entry.dayNumber > 100 || seen.has(entry.dayNumber)) continue;
+    if (entry.dayNumber < 1 || entry.dayNumber > sprintTotalDays || seen.has(entry.dayNumber)) {
+      continue;
+    }
     seen.add(entry.dayNumber);
     if (entry.status === 'done') completedDays += 1;
     else if (entry.status === 'saved') savedDays += 1;
@@ -50,24 +60,27 @@ export function computeJourneyStats(
     completedDays,
     savedDays,
     activeDay,
-    remainingDays: Math.max(0, 100 - activeDay),
+    sprintTotalDays,
+    remainingDays: Math.max(0, sprintTotalDays - activeDay),
     consistencyPercent,
-    phaseName: getPhaseForDay(activeDay),
+    phaseName: getPhaseForDay(activeDay, sprintTotalDays),
+    examPacing,
   };
 }
 
 export function getDayInspectorInfo(
   day: number,
   currentDayNumber: number,
-  status?: DayHistory['status']
+  status?: DayHistory['status'],
+  sprintTotalDays = 100
 ): DayInspectorInfo {
-  const isMilestone = day % 14 === 0 || day === 100;
-  const milestoneNote =
-    day === 100
-      ? 'Final 100-Day Champion milestone'
-      : day % 14 === 0
-      ? 'Streak Saver shield milestone (+1 shield)'
-      : '';
+  const isFinal = day === sprintTotalDays;
+  const isMilestone = day % 14 === 0 || isFinal;
+  const milestoneNote = isFinal
+    ? `Final Day ${sprintTotalDays} Sprint Champion milestone`
+    : day % 14 === 0
+    ? 'Streak Saver shield milestone (+1 shield)'
+    : '';
 
   if (status === 'done') {
     return {
@@ -94,7 +107,7 @@ export function getDayInspectorInfo(
       badgeLabel: 'Today',
       summary: milestoneNote
         ? `Finish today’s tasks to unlock: ${milestoneNote}.`
-        : 'Finish all tasks today to lock in your streak.',
+        : 'Finish all tasks today to lock in your streak & +100 XP bonus.',
       isMilestone,
     };
   }
@@ -111,7 +124,9 @@ export function getDayInspectorInfo(
     day,
     status: 'upcoming',
     badgeLabel: 'Upcoming',
-    summary: milestoneNote || `${day - currentDayNumber} day${day - currentDayNumber === 1 ? '' : 's'} ahead in your 100-day sprint.`,
+    summary:
+      milestoneNote ||
+      `${day - currentDayNumber} day${day - currentDayNumber === 1 ? '' : 's'} ahead in your exam sprint.`,
     isMilestone,
   };
 }
