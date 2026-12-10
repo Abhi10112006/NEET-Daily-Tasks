@@ -404,7 +404,7 @@ export const App: React.FC = () => {
                   streak={state.streak}
                   bestStreak={state.bestStreak}
                   xp={state.xp}
-                  unlockedBadgesCount={state.unlockedBadgeIds.length}
+                  unlockedBadgeIds={state.unlockedBadgeIds}
                   streakSavers={state.streakSavers}
                   totalTasks={state.tasks.length}
                   doneTasks={doneTasks.length}

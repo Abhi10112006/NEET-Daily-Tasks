@@ -42,6 +42,8 @@ export interface AppState {
   tasks: Task[];
 }
 
+export type RarityTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic';
+
 export interface LevelInfo {
   level: number;
   name: string;
@@ -49,6 +51,9 @@ export interface LevelInfo {
   minDay: number;
   range: string;
   tagline: string;
+  rarity: RarityTier;
+  emblemSrc: string;
+  accent: string;
 }
 
 export interface BadgeInfo {
@@ -57,6 +62,9 @@ export interface BadgeInfo {
   description: string;
   category: 'streak' | 'mastery' | 'exam';
   accent: string;
+  rarity: RarityTier;
+  difficultyRank: number;
+  emblemSrc: string;
 }
 
 export interface CelebrationPayload {

@@ -48,3 +48,44 @@ test('getDayInspectorInfo classifies done, saved, today, missed, upcoming, and m
   assert.equal(getPhaseForDay(60, 100), 'Phase 3 · Deep Focus');
   assert.equal(getPhaseForDay(100, 100), 'Phase 4 · Peak Sprint');
 });
+
+test('all levels and badges map to unique emblem assets and sort cleanly by prestige difficulty', async () => {
+  const { BADGES, LEVELS, RARITY_META, getBadgesByPriority, getHighestPrestigeBadge } =
+    await import('./config');
+
+  const allPaths = [
+    ...LEVELS.map((l) => l.emblemSrc),
+    ...BADGES.map((b) => b.emblemSrc),
+  ];
+  assert.equal(allPaths.length, 18);
+  assert.equal(new Set(allPaths).size, 18);
+  for (const src of allPaths) {
+    assert.match(src, /^\/emblems\/[a-z0-9_]+\.webp$/);
+  }
+
+  // Level rarity weights escalate monotonically from Starter to Mythic
+  for (let i = 1; i < LEVELS.length; i++) {
+    assert.ok(
+      RARITY_META[LEVELS[i].rarity].weight >= RARITY_META[LEVELS[i - 1].rarity].weight
+    );
+  }
+  assert.equal(LEVELS[LEVELS.length - 1].rarity, 'mythic');
+
+  // Prestige sort places Mythic Sprint Legend first and Starter First Spark last
+  const byPrestige = getBadgesByPriority('prestige');
+  assert.equal(byPrestige[0].id, 'sprint_legend');
+  assert.equal(byPrestige[0].rarity, 'mythic');
+  assert.equal(byPrestige[1].id, 'final_countdown');
+  assert.equal(byPrestige[1].rarity, 'legendary');
+  assert.equal(byPrestige[byPrestige.length - 1].id, 'first_spark');
+
+  // Journey sort places starter badge first
+  const byJourney = getBadgesByPriority('journey');
+  assert.equal(byJourney[0].id, 'first_spark');
+  assert.equal(byJourney[byJourney.length - 1].id, 'sprint_legend');
+
+  // Highest prestige helper selects hardest unlocked badge
+  assert.equal(getHighestPrestigeBadge([]), null);
+  assert.equal(getHighestPrestigeBadge(['first_spark', 'month_mastery', 'clean_sweep'])?.id, 'month_mastery');
+});
+

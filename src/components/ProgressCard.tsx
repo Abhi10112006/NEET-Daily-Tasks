@@ -1,16 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import NumberFlow from '@number-flow/react';
-import { ArrowUpRight, Award, Flame, Shield } from 'lucide-react';
+import { ArrowUpRight, Flame, Shield } from 'lucide-react';
 import type { DayHistory, ThemeMode } from '@/types/task';
 import {
   BADGES,
+  RARITY_META,
   computeExamPacing,
   formatReadableDate,
+  getHighestPrestigeBadge,
   getLevelProgress,
   getStreakMultiplier,
 } from '@/utils/config';
 import { DotReason } from '@/components/dot-reason';
 import { ProgressBar } from '@/components/interior/progress-bar';
+import { EmblemArt } from '@/components/EmblemArt';
 
 interface ProgressCardProps {
   studyDateKey: string;
@@ -20,7 +23,7 @@ interface ProgressCardProps {
   streak: number;
   bestStreak: number;
   xp: number;
-  unlockedBadgesCount: number;
+  unlockedBadgeIds: string[];
   streakSavers: number;
   totalTasks: number;
   doneTasks: number;
@@ -38,7 +41,7 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
   streak,
   bestStreak,
   xp,
-  unlockedBadgesCount,
+  unlockedBadgeIds,
   streakSavers,
   totalTasks,
   doneTasks,
@@ -60,6 +63,8 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
   const pacing = computeExamPacing(studyDateKey, neetDate, dayNumber);
   const multiplier = getStreakMultiplier(streak);
   const allDone = totalTasks > 0 && doneTasks === totalTasks;
+  const topBadge = getHighestPrestigeBadge(unlockedBadgeIds);
+  const previewBadge = topBadge ?? BADGES[0];
 
   const orbColor = allDone
     ? '#30d158'
@@ -94,17 +99,43 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
             <span>Streak</span>
           </h2>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-            <span className="font-semibold text-[var(--ink-primary)]">
-              Lv. {levelInfo.current.level} · {levelInfo.current.name}
-            </span>
-            {multiplier > 1 && (
-              <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-[#f59e0b]">
-                <Flame className="size-3" />
-                {multiplier.toFixed(multiplier % 1 === 0 ? 1 : 2).replace(/\.0$/, '')}x XP
-              </span>
-            )}
-          </div>
+          {/* Authentic Level Emblem Medallion + Rank Readout */}
+          <button
+            type="button"
+            onClick={onOpenJourney}
+            className="mt-2.5 flex items-center gap-2.5 text-left group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0F6FFF] rounded-xl"
+          >
+            <EmblemArt
+              src={levelInfo.current.emblemSrc}
+              alt={`Level ${levelInfo.current.level} ${levelInfo.current.name} emblem`}
+              rarity={levelInfo.current.rarity}
+              size="sm"
+              unlocked
+              priority
+              className="transition-transform duration-200 group-hover:scale-105"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-1.5 text-xs">
+                <span className="font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
+                  Lv. {levelInfo.current.level} · {levelInfo.current.name}
+                </span>
+              </div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px]">
+                <span className={`font-medium ${RARITY_META[levelInfo.current.rarity].textClass}`}>
+                  {RARITY_META[levelInfo.current.rarity].label}
+                </span>
+                {multiplier > 1 && (
+                  <>
+                    <span aria-hidden="true" className="opacity-35">·</span>
+                    <span className="inline-flex items-center gap-0.5 font-mono font-semibold text-[#f59e0b]">
+                      <Flame className="size-3" />
+                      {multiplier.toFixed(multiplier % 1 === 0 ? 1 : 2).replace(/\.0$/, '')}x XP
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </button>
         </div>
 
         {/* Oxyn DotReason 3D Focus Orb */}
@@ -203,21 +234,30 @@ export const ProgressCard: React.FC<ProgressCardProps> = ({
             <span>Shields &amp; Badges</span>
             <ArrowUpRight className="size-3 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </div>
-          <div className="mt-1 flex items-baseline gap-3 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
+          <div className="mt-1 flex items-center gap-3 font-mono text-lg font-semibold text-[var(--ink-primary)] tabular-nums">
             <span className="inline-flex items-center gap-1">
               <Shield className="size-3.5 text-[#f59e0b]" />
               <NumberFlow value={streakSavers} />
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Award className="size-3.5 text-[#0F6FFF] dark:text-[#6db5ff]" />
-              <NumberFlow value={unlockedBadgesCount} />
-              <span className="font-sans text-[11px] font-normal text-[var(--ink-muted)]">
-                /{BADGES.length}
+            <span className="inline-flex items-center gap-1.5">
+              <EmblemArt
+                src={previewBadge.emblemSrc}
+                alt={topBadge ? `${topBadge.name} badge` : 'Badges trophy case'}
+                rarity={previewBadge.rarity}
+                size="xs"
+                unlocked={Boolean(topBadge)}
+                showLockIndicator={false}
+              />
+              <span>
+                <NumberFlow value={unlockedBadgeIds.length} />
+                <span className="font-sans text-[11px] font-normal text-[var(--ink-muted)]">
+                  /{BADGES.length}
+                </span>
               </span>
             </span>
           </div>
           <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-            Best streak: {bestStreak}d
+            {topBadge ? `Top: ${topBadge.name}` : `Best streak: ${bestStreak}d`}
           </div>
         </button>
       </div>

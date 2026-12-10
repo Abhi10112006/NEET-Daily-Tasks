@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
-import { Award, Sparkles, Trophy, X } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import type { CelebrationPayload } from '@/types/task';
-import { haptic } from '@/utils/config';
+import { RARITY_META, haptic } from '@/utils/config';
+import { EmblemArt } from '@/components/EmblemArt';
 
 interface CelebrationOverlayProps {
   celebration: CelebrationPayload | null;
@@ -22,18 +23,30 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     return () => window.clearTimeout(timer);
   }, [celebration, onDismiss]);
 
+  // Prioritize the highest-difficulty newly unlocked badge as hero emblem if present
+  const primaryBadge =
+    celebration && celebration.unlockedBadges.length > 0
+      ? [...celebration.unlockedBadges].sort(
+          (a, b) => b.difficultyRank - a.difficultyRank
+        )[0]
+      : null;
+
+  const heroLevel = celebration?.newLevel ?? null;
+
   const accentColor =
-    celebration?.kind === 'full-day'
-      ? '#30d158'
-      : celebration?.kind === 'level-up'
-      ? '#0F6FFF'
-      : celebration?.unlockedBadges[0]?.accent || '#f59e0b';
+    celebration?.kind === 'level-up' && heroLevel
+      ? heroLevel.accent
+      : primaryBadge
+      ? primaryBadge.accent
+      : '#30d158';
 
   const kicker =
     celebration?.kind === 'full-day'
       ? 'Full Day Complete'
-      : celebration?.kind === 'level-up'
-      ? 'Rank Promoted'
+      : celebration?.kind === 'level-up' && heroLevel
+      ? `${RARITY_META[heroLevel.rarity].label} Rank Promoted`
+      : primaryBadge
+      ? `${RARITY_META[primaryBadge.rarity].label} Badge Unlocked`
       : 'Achievement Unlocked';
 
   return (
@@ -58,34 +71,52 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
             />
 
             <div className="relative flex items-start gap-3.5">
-              {/* Animated Icon Medallion */}
+              {/* Animated Authentic Emblem Medallion */}
               <motion.div
                 initial={{ scale: 0.5, rotate: -14 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 20, delay: 0.06 }}
-                className="flex size-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg"
-                style={{ backgroundColor: accentColor }}
+                className="shrink-0"
               >
-                {celebration.kind === 'full-day' ? (
-                  <Trophy className="size-5" />
-                ) : celebration.kind === 'level-up' ? (
-                  <Sparkles className="size-5" />
+                {heroLevel && celebration.kind === 'level-up' ? (
+                  <EmblemArt
+                    src={heroLevel.emblemSrc}
+                    alt={`${heroLevel.name} rank emblem`}
+                    rarity={heroLevel.rarity}
+                    size="md"
+                    unlocked
+                    priority
+                  />
+                ) : primaryBadge ? (
+                  <EmblemArt
+                    src={primaryBadge.emblemSrc}
+                    alt={`${primaryBadge.name} badge emblem`}
+                    rarity={primaryBadge.rarity}
+                    size="md"
+                    unlocked
+                    priority
+                  />
                 ) : (
-                  <Award className="size-5" />
+                  <div
+                    className="flex size-12 items-center justify-center rounded-2xl text-white shadow-lg"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    <Trophy className="size-5" />
+                  </div>
                 )}
               </motion.div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-[11px] font-bold uppercase tracking-wider"
+                    className="text-[11px] font-bold tracking-wide"
                     style={{ color: accentColor }}
                   >
                     {kicker}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {celebration.xpGained > 0 && (
-                      <span className="inline-flex items-center rounded-lg bg-[#30d158]/15 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#22a947] dark:text-[#4ade80]">
+                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#22a947] dark:text-[#4ade80]">
                         +<NumberFlow value={celebration.xpGained} /> XP
                       </span>
                     )}
@@ -96,7 +127,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                         onDismiss();
                       }}
                       aria-label="Dismiss celebration"
-                      className="inline-flex size-6 items-center justify-center rounded-full bg-current/10 hover:bg-current/18 transition-colors cursor-pointer"
+                      className="inline-flex size-7 items-center justify-center rounded-full bg-current/10 hover:bg-current/18 transition-colors cursor-pointer"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -110,15 +141,22 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                   {celebration.subtitle}
                 </p>
 
-                {/* Newly Unlocked Badges List */}
+                {/* Newly Unlocked Badges List with real mini emblems */}
                 {celebration.unlockedBadges.length > 0 && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2.5 flex flex-wrap gap-2">
                     {celebration.unlockedBadges.map((badge) => (
                       <span
                         key={badge.id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-current/10 bg-current/[0.05] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)]"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-current/10 bg-current/[0.04] pr-2.5 pl-1 py-0.5 text-[11px] font-semibold text-[var(--ink-primary)]"
                       >
-                        <Award className="size-3 shrink-0" style={{ color: badge.accent }} />
+                        <EmblemArt
+                          src={badge.emblemSrc}
+                          alt={badge.name}
+                          rarity={badge.rarity}
+                          size="xs"
+                          unlocked
+                          showLockIndicator={false}
+                        />
                         <span>{badge.name}</span>
                       </span>
                     ))}
